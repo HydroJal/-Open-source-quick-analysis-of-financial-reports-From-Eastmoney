@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金融财报快捷分析 · HydroJaL</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172842;font:16px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102540;color:white}main,nav{width:min(1160px,94%);margin:auto}nav,.row,form,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav,.row{justify-content:space-between}nav{min-height:74px;padding:12px 0}strong{font-size:20px}nav b{background:#39d3b5;color:#102540;border-radius:8px;padding:5px 8px;margin-right:10px}
+input,button,textarea{font:inherit;color:inherit;border:1px solid #ccd6e3;background:white;border-radius:8px;padding:9px 15px}button{cursor:pointer;font-size:14px;font-weight:600}button:hover,button.active{background:#e2f6f1;color:#006b5b;border-color:#83ccbf}nav button{background:#203955;border-color:#486079}.primary{background:#007867;color:white;border-color:#007867}input{min-width:120px;flex:1}form{margin-top:24px}small,#status,footer,.label{color:#53677f;font-size:14px}#status{margin:9px 0 18px}h1{font-size:28px;margin:0}h2{font-size:18px;margin:0}section,article,dialog{background:white;border:1px solid #dee5ee;border-radius:13px;padding:21px}section{margin:16px 0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}article b{display:block;font-size:clamp(20px,2.2vw,29px);margin:6px 0}article:first-child{background:#123453;color:white}article:first-child small{color:#d0e2ef}.two{display:grid;grid-template-columns:1.8fr 1fr;gap:16px}.two section{min-width:0;margin-bottom:0}.tabs{gap:5px}.tabs button{padding:5px 10px}.scroll{overflow:auto}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}td,th{text-align:right;padding:12px;border-bottom:1px solid #eef1f6}th{background:#f4f7fa}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#fafbfd}tr:hover td{background:#effaf7}#chart svg{display:block;width:100%;margin-top:15px}#summary p{margin:13px 0;font-size:15px}#summary b{color:#007665}footer{padding:8px 0 32px}dialog{width:min(550px,96%);color:inherit}dialog::backdrop{background:#13264577}textarea{width:100%;margin:12px 0;height:250px}#matches button{margin:0 8px 8px 0}#details{margin:16px 0 0}.tag{background:#deeee9;color:#006354;border-radius:6px;padding:5px 10px;font-size:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr 1fr;gap:9px}.two{display:block}section,article{padding:14px}form{gap:6px}form input{width:140px}nav strong{font-size:17px}button{padding:8px 10px}h1{font-size:23px}article b{font-size:19px}small{font-size:13px}.tabs button{padding:6px}#chart svg{min-width:450px}}
+</style>
+<header><nav><strong><b>▂▅▇</b>金融财报快捷分析</strong><div class="tabs"><button id="importer">导入 JSON</button><button id="save">保存数据</button><button id="csv">导出 CSV</button></div></nav></header>
+<main><input type="file" hidden id="file" accept=".json">
+<form id="search"><input id="query" required placeholder="公司名称或 6 位 A 股代码" aria-label="搜索公司" maxlength="32"><button class="primary" id="go">在线查询</button><div class="tabs" id="quick"></div></form>
+<div role="status" id="status"></div><div id="matches"></div>
+<div class="row"><div class="row"><h1 id="title"></h1><small id="code"></small><span class="tag" id="origin"></span></div><div id="years" class="tabs"></div></div>
+<div class="grid" id="cards"></div>
+<div class="two"><section><div class="row"><h2>年度趋势 <small>· 亿元</small></h2><div id="metrics" class="tabs"></div></div><div class="scroll" id="chart"></div></section>
+<section><div class="row"><h2>财报速读</h2><button id="ai">AI 分析提示词</button></div><div id="summary"></div></section></div>
+<section><div class="row"><h2>财务明细</h2><div class="tabs" id="groups"></div></div><div class="scroll" id="details"></div><small>金额单位为亿元。缺失数据或分母为零时显示 —。杜邦拆解使用期末总资产与归母权益。</small></section>
+<footer>HydroJaL　·　数据来自东方财富或本地文件，仅供研究学习。导入文件仅在本机处理，在线查询会将关键词发送给东方财富。<br>旧版用户可导入 data_store 目录中的公司 JSON 文件。浏览器允许时，最近一次在线结果会缓存在本机。</footer></main>
+<dialog id="modal"><div class="row"><h2>AI 分析提示词</h2><button id="close">关闭</button></div><p>复制后粘贴到你选择的 AI 助手。请先核对下方数据，网页不会自动发送财报。</p><textarea id="promptText" aria-label="分析提示词"></textarea><button class="primary" id="copy">复制全部</button></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const samples=[{"security_code":"SH600519","name":"贵州茅台","income":[{"REPORT_DATE":"2025-12-31 00:00:00","TOTAL_OPERATE_INCOME":172054171890.91,"OPERATE_INCOME":168838102514.79,"OPERATE_COST":14892277570.91,"TOTAL_OPERATE_COST":57370818034.33,"OPERATE_PROFIT":114808950164.24,"TOTAL_PROFIT":114755261605.08,"NETPROFIT":85310324833.67,"PARENT_NETPROFIT":82320067101.68,"DEDUCT_PARENT_NETPROFIT":82293107655.25,"BASIC_EPS":65.66},{"REPORT_DATE":"2024-12-31 00:00:00","TOTAL_OPERATE_INCOME":174144069958.25,"OPERATE_INCOME":170899152276.34,"OPERATE_COST":13789482367.98,"TOTAL_OPERATE_COST":54523971452.57,"OPERATE_PROFIT":119688579453.23,"TOTAL_PROFIT":119638578194.46,"NETPROFIT":89334728025.9,"PARENT_NETPROFIT":86228146421.62,"DEDUCT_PARENT_NETPROFIT":86240905977.42,"BASIC_EPS":68.64},{"REPORT_DATE":"2023-12-31 00:00:00","TOTAL_OPERATE_INCOME":150560330316.45,"OPERATE_INCOME":147693604994.14,"OPERATE_COST":11867273851.78,"TOTAL_OPERATE_COST":46960889468.54,"OPERATE_PROFIT":103708655208.38,"TOTAL_PROFIT":103662553689.81,"NETPROFIT":77521476277.8,"PARENT_NETPROFIT":74734071550.75,"DEDUCT_PARENT_NETPROFIT":74752564425.52,"BASIC_EPS":59.49},{"REPORT_DATE":"2022-12-31 00:00:00","TOTAL_OPERATE_INCOME":127553959355.97,"OPERATE_INCOME":124099843771.99,"OPERATE_COST":10093468616.63,"TOTAL_OPERATE_COST":39748309616.85,"OPERATE_PROFIT":87879521782.39,"TOTAL_PROFIT":87701489748.18,"NETPROFIT":65376039957.88,"PARENT_NETPROFIT":62717467870.12,"DEDUCT_PARENT_NETPROFIT":62792896829.57,"BASIC_EPS":49.93},{"REPORT_DATE":"2021-12-31 00:00:00","TOTAL_OPERATE_INCOME":109464278563.89,"OPERATE_INCOME":106190154843.76,"OPERATE_COST":8983377809.96,"TOTAL_OPERATE_COST":34776902467.47,"OPERATE_PROFIT":74750880777.52,"TOTAL_PROFIT":74528031894.76,"NETPROFIT":55720529956.46,"PARENT_NETPROFIT":52460144378.16,"DEDUCT_PARENT_NETPROFIT":52556464900.24,"BASIC_EPS":41.76}],"balance":[{"REPORT_DATE":"2025-12-31 00:00:00","TOTAL_ASSETS":303834844021.44,"TOTAL_LIABILITIES":49875590112.37,"TOTAL_EQUITY":253959253909.07,"TOTAL_PARENT_EQUITY":244637811032.18,"MONETARYFUNDS":51690610946.5,"ACCOUNTS_RECE":2609048.49,"INVENTORY":61427421796.18,"GOODWILL":null,"TOTAL_CURRENT_ASSETS":252518662398.57,"TOTAL_CURRENT_LIAB":49610476817.81},{"REPORT_DATE":"2024-12-31 00:00:00","TOTAL_ASSETS":298944579918.7,"TOTAL_LIABILITIES":56933264798.1,"TOTAL_EQUITY":242011315120.6,"TOTAL_PARENT_EQUITY":233105984399.47,"MONETARYFUNDS":59295822956.89,"ACCOUNTS_RECE":18974192.75,"INVENTORY":54343285157.47,"GOODWILL":null,"TOTAL_CURRENT_ASSETS":251726674636.66,"TOTAL_CURRENT_LIAB":56515990618.96},{"REPORT_DATE":"2023-12-31 00:00:00","TOTAL_ASSETS":272699660092.25,"TOTAL_LIABILITIES":49043190797.43,"TOTAL_EQUITY":223656469294.82,"TOTAL_PARENT_EQUITY":215668571607.43,"MONETARYFUNDS":69070136376.12,"ACCOUNTS_RECE":60373410.41,"INVENTORY":46435185061.53,"GOODWILL":null,"TOTAL_CURRENT_ASSETS":225172517821.28,"TOTAL_CURRENT_LIAB":48697611501.2},{"REPORT_DATE":"2022-12-31 00:00:00","TOTAL_ASSETS":254500826096.02,"TOTAL_LIABILITIES":49562744832.16,"TOTAL_EQUITY":204938081263.86,"TOTAL_PARENT_EQUITY":197480041239.46,"MONETARYFUNDS":58274318733.23,"ACCOUNTS_RECE":20937144,"INVENTORY":38824374236.24,"GOODWILL":null,"TOTAL_CURRENT_ASSETS":216611435672.92,"TOTAL_CURRENT_LIAB":49065668798.38},{"REPORT_DATE":"2021-12-31 00:00:00","TOTAL_ASSETS":255168195159.9,"TOTAL_LIABILITIES":58210688454.56,"TOTAL_EQUITY":196957506705.34,"TOTAL_PARENT_EQUITY":189539368797.29,"MONETARYFUNDS":51810243607.11,"ACCOUNTS_RECE":null,"INVENTORY":33394365084.83,"GOODWILL":null,"TOTAL_CURRENT_ASSETS":220765692846.31,"TOTAL_CURRENT_LIAB":57914222254.82}],"cashflow":[{"REPORT_DATE":"2025-12-31 00:00:00","NETPROFIT":85310324833.67,"NETCASH_OPERATE":61522204989.35,"NETCASH_INVEST":-31641898948.89,"NETCASH_FINANCE":-73427081208.87},{"REPORT_DATE":"2024-12-31 00:00:00","NETPROFIT":89334728025.9,"NETCASH_OPERATE":92463692168.43,"NETCASH_INVEST":-1785202630.71,"NETCASH_FINANCE":-71067506484.81},{"REPORT_DATE":"2023-12-31 00:00:00","NETPROFIT":77521476277.8,"NETCASH_OPERATE":66593247721.09,"NETCASH_INVEST":-9724414015.16,"NETCASH_FINANCE":-58889101991.94},{"REPORT_DATE":"2022-12-31 00:00:00","NETPROFIT":65376039957.88,"NETCASH_OPERATE":36698595830.03,"NETCASH_INVEST":-5536826334.9,"NETCASH_FINANCE":-57424528979.83},{"REPORT_DATE":"2021-12-31 00:00:00","NETPROFIT":55720529956.46,"NETCASH_OPERATE":64028676147.37,"NETCASH_INVEST":-5562445704.34,"NETCASH_FINANCE":-26564141388.96}],"indicators":[]},{"security_code":"SH600887","name":"伊利股份","income":[{"REPORT_DATE":"2025-12-31 00:00:00","TOTAL_OPERATE_INCOME":115931105774.99,"OPERATE_INCOME":115636231250.05,"OPERATE_COST":75653843800.99,"TOTAL_OPERATE_COST":102790667468.01,"OPERATE_PROFIT":13527806620.67,"TOTAL_PROFIT":12993830374.42,"NETPROFIT":11513910754,"PARENT_NETPROFIT":11565166497.81,"DEDUCT_PARENT_NETPROFIT":11068321695.12,"BASIC_EPS":1.83},{"REPORT_DATE":"2024-12-31 00:00:00","TOTAL_OPERATE_INCOME":115779554649.3,"OPERATE_INCOME":115393310976.69,"OPERATE_COST":76298833033.93,"TOTAL_OPERATE_COST":103757353568.84,"OPERATE_PROFIT":10181768860.25,"TOTAL_PROFIT":10126728993.52,"NETPROFIT":8463710355.65,"PARENT_NETPROFIT":8452859993.18,"DEDUCT_PARENT_NETPROFIT":6011274945.92,"BASIC_EPS":1.33},{"REPORT_DATE":"2023-12-31 00:00:00","TOTAL_OPERATE_INCOME":126179458590.36,"OPERATE_INCOME":125758168916.51,"OPERATE_COST":84788592077.34,"TOTAL_OPERATE_COST":113944277809.29,"OPERATE_PROFIT":11873304166.44,"TOTAL_PROFIT":11721187786.65,"NETPROFIT":10284306198.28,"PARENT_NETPROFIT":10428540457.94,"DEDUCT_PARENT_NETPROFIT":10026171076.03,"BASIC_EPS":1.64},{"REPORT_DATE":"2022-12-31 00:00:00","TOTAL_OPERATE_INCOME":123171044056.27,"OPERATE_INCOME":122698004080.99,"OPERATE_COST":83118546374.24,"TOTAL_OPERATE_COST":112678337180.61,"OPERATE_PROFIT":10859972956,"TOTAL_PROFIT":10630190319.67,"NETPROFIT":9318205866.77,"PARENT_NETPROFIT":9431064679.78,"DEDUCT_PARENT_NETPROFIT":8585692731.44,"BASIC_EPS":1.48},{"REPORT_DATE":"2021-12-31 00:00:00","TOTAL_OPERATE_INCOME":110595203162.81,"OPERATE_INCOME":110143986386.03,"OPERATE_COST":76416705532.38,"TOTAL_OPERATE_COST":101194026736.34,"OPERATE_PROFIT":10230310826.96,"TOTAL_PROFIT":10112354068.48,"NETPROFIT":8732025624.25,"PARENT_NETPROFIT":8704915103.95,"DEDUCT_PARENT_NETPROFIT":7943784753.5,"BASIC_EPS":1.43}],"balance":[{"REPORT_DATE":"2025-12-31 00:00:00","TOTAL_ASSETS":152098516632.34,"TOTAL_LIABILITIES":93554239954.18,"TOTAL_EQUITY":58544276678.16,"TOTAL_PARENT_EQUITY":54655690475.89,"MONETARYFUNDS":19494920358,"ACCOUNTS_RECE":2987426531.59,"INVENTORY":10823125184.53,"GOODWILL":2181530707.86,"TOTAL_CURRENT_ASSETS":66369720588.56,"TOTAL_CURRENT_LIAB":91053004170.21},{"REPORT_DATE":"2024-12-31 00:00:00","TOTAL_ASSETS":153718003927.97,"TOTAL_LIABILITIES":96710353251.06,"TOTAL_EQUITY":57007650676.91,"TOTAL_PARENT_EQUITY":53179935140.8,"MONETARYFUNDS":25404255558.6,"ACCOUNTS_RECE":2878402047.44,"INVENTORY":10744674420.37,"GOODWILL":2336555144.44,"TOTAL_CURRENT_ASSETS":66619381426.38,"TOTAL_CURRENT_LIAB":89924532161.51},{"REPORT_DATE":"2023-12-31 00:00:00","TOTAL_ASSETS":151620252657.98,"TOTAL_LIABILITIES":94299895215.57,"TOTAL_EQUITY":57320357442.41,"TOTAL_PARENT_EQUITY":53539331413.16,"MONETARYFUNDS":43371541992.39,"ACCOUNTS_RECE":3084668398.14,"INVENTORY":12511775911.77,"GOODWILL":5160099488.23,"TOTAL_CURRENT_ASSETS":69355379950.11,"TOTAL_CURRENT_LIAB":76859801708.62},{"REPORT_DATE":"2022-12-31 00:00:00","TOTAL_ASSETS":130965302299.22,"TOTAL_LIABILITIES":76822199099.56,"TOTAL_EQUITY":54143103199.66,"TOTAL_PARENT_EQUITY":50267883832.15,"MONETARYFUNDS":33853332020.3,"ACCOUNTS_RECE":3088345121.78,"INVENTORY":14836164803.32,"GOODWILL":4953829125.44,"TOTAL_CURRENT_ASSETS":61463311044.87,"TOTAL_CURRENT_LIAB":62169527205.35},{"REPORT_DATE":"2021-12-31 00:00:00","TOTAL_ASSETS":101962339842.65,"TOTAL_LIABILITIES":53171321535.65,"TOTAL_EQUITY":48791018307,"TOTAL_PARENT_EQUITY":47708310432.24,"MONETARYFUNDS":31742370910.8,"ACCOUNTS_RECE":1958977857.43,"INVENTORY":8917195638.88,"GOODWILL":306286708.57,"TOTAL_CURRENT_ASSETS":50154959896.68,"TOTAL_CURRENT_LIAB":43296239436.14}],"cashflow":[{"REPORT_DATE":"2025-12-31 00:00:00","NETPROFIT":11513910754,"NETCASH_OPERATE":14343920490.32,"NETCASH_INVEST":-7796324355.55,"NETCASH_FINANCE":-13472893729.48},{"REPORT_DATE":"2024-12-31 00:00:00","NETPROFIT":8463710355.65,"NETCASH_OPERATE":21739740393.38,"NETCASH_INVEST":-32709427280.73,"NETCASH_FINANCE":-7277915908.33},{"REPORT_DATE":"2023-12-31 00:00:00","NETPROFIT":10284306198.28,"NETCASH_OPERATE":18290357650.56,"NETCASH_INVEST":-16044497913.83,"NETCASH_FINANCE":7258480466.95},{"REPORT_DATE":"2022-12-31 00:00:00","NETPROFIT":9318205866.77,"NETCASH_OPERATE":13420320580.36,"NETCASH_INVEST":-19513712417.92,"NETCASH_FINANCE":8781245149.98},{"REPORT_DATE":"2021-12-31 00:00:00","NETPROFIT":8732025624.25,"NETCASH_OPERATE":15527519680.07,"NETCASH_INVEST":-7796983491.32,"NETCASH_FINANCE":11945206600.37}],"indicators":[]}];
+const labels=['营业总收入','归母净利润','经营现金流','资产负债率','营收同比','归母净利同比','毛利率','净利率','流动比率','现金净利比','商誉占总资产','总资产周转率','权益乘数','杜邦 ROE','营业成本','营业利润','利润总额','净利润','总资产','总负债','归母权益','流动资产','流动负债','货币资金','存货','商誉','投资现金流','筹资现金流','加权 ROE','归母净利率'];
+const groups={'核心指标':[0,4,1,5,6,7,3,8,9,10,28],'杜邦分析':[29,11,12,13],'利润表':[0,14,15,16,17,1],'资产负债表':[18,19,20,21,22,23,24,25],'现金流量表':[2,26,27]};
+const pct=[3,4,5,6,7,10,13,28,29],ratio=[8,9,11,12];
+function pick(row,...keys){
+ for(const k of keys){const s=String(row?.[k]??'').replaceAll(',','').trim();if(s&&Number.isFinite(+s))return +s}
+ return null
+}
+const div=(a,b)=>a==null||!b?null:a/b;
+function calculate(data){
+ const years=new Map();
+ for(const key of ['income','balance','cashflow','indicators']){
+  for(const r of data[key]||[]){
+   const y=String(r.REPORT_DATE).match(/^(\d{4})-12-31\b/ )?.[1];
+   if(y)years.set(+y,{...years.get(+y),...r})
+  }
+ }
+ const rows=[];
+ for(const [y,r] of [...years].sort(([a],[b])=>a-b)){
+  const p=(...keys)=>pick(r,...keys);
+  const rev=p('TOTAL_OPERATE_INCOME','OPERATE_INCOME','TOTAL_OPERATE_INCOME_SUM'),profit=p('PARENT_NETPROFIT','PARENT_NETPROFIT_SUM'),net=p('NETPROFIT'),cost=p('OPERATE_COST'),assets=p('TOTAL_ASSETS'),liab=p('TOTAL_LIABILITIES'),eq=p('TOTAL_PARENT_EQUITY','PARENT_EQUITY'),ca=p('TOTAL_CURRENT_ASSETS','CURRENT_ASSETS'),cl=p('TOTAL_CURRENT_LIAB','TOTAL_CURRENT_LIABILITIES','CURRENT_LIABILITIES'),gw=p('GOODWILL'),cash=p('NETCASH_OPERATE','NETCASH_OPERATING');
+  if(rev==null&&profit==null)continue;
+  const prev=rows.at(-1),growth=(n,i)=>prev?.y===y-1&&prev.v[i]&&n!=null?(n-prev.v[i])/prev.v[i]:null;
+  rows.push({y,v:[rev,profit,cash,div(liab,assets)??div(p('ZCFZL'),100),growth(rev,0),growth(profit,1),div(p('XSMLL','GROSS_PROFIT_RATIO'),100)??div(cost!=null&&rev!=null?rev-cost:null,rev),div(net,rev)??div(p('XSJLL'),100),div(ca,cl),div(cash,net),div(gw,assets),div(rev,assets),div(assets,eq),rev&&assets?div(profit,eq):null,cost,p('OPERATE_PROFIT'),p('TOTAL_PROFIT'),net,assets,liab,eq,ca,cl,p('MONETARYFUNDS','MONETARY_FUNDS'),p('INVENTORY','INVENTORIES'),gw,p('NETCASH_INVEST','NETCASH_INVESTING'),p('NETCASH_FINANCE','NETCASH_FINANCING'),div(p('ROEJQ','WEIGHTAVG_ROE'),100),div(profit,rev)]})
+ }
+ return rows.slice(-5)
+}
+let raw,rows,current,metric=0,group='核心指标',request=0;
+function fmt(n,i){return n==null?'—':pct.includes(i)?(n*100).toFixed(2)+'%':ratio.includes(i)?n.toFixed(2):(n/1e8).toFixed(2)}
+function buttons(id,list,active,fn){
+ $(id).replaceChildren(...list.map((name,i)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.className=name===active?'active':'';b.onclick=()=>fn(i,name);return b}))
+}
+function show(d,source){
+ const result=calculate(d);if(!result.length)throw Error('没有可用年报');
+ request++;$('go').disabled=false;raw=d;rows=result;current=rows.at(-1);metric=0;group='核心指标';
+ $('title').textContent=String(d.name||'未命名公司').slice(0,40);$('code').textContent=String(d.security_code||'').slice(0,16);
+ $('origin').textContent=source;$('matches').replaceChildren();$('status').textContent='已载入 '+rows.length+' 期年报 · '+rows[0].y+' 至 '+current.y+' 年';render()
+}
+function render(){
+ const {y,v}=current,f=i=>fmt(v[i],i);
+ buttons('years',rows.map(r=>r.y),y,i=>{current=rows[i];render()});
+ $('cards').innerHTML=[0,1,2,3].map((i)=>'<article><small>'+labels[i]+(i<3?' · 亿元':'')+'</small><b>'+f(i)+'</b><small>'+(['同比 '+f(4),'同比 '+f(5),'现金净利比 '+f(9),'流动比率 '+f(8)][i])+'</small></article>').join('');
+ $('summary').innerHTML='<p><b>'+y+' 年经营表现</b><br>营收 '+f(0)+' 亿元，归母净利 '+f(1)+' 亿元。'+(v[4]!=null&&v[5]!=null?'归母净利增速比营收增速'+(v[5]>=v[4]?'高':'低')+(Math.abs(v[5]-v[4])*100).toFixed(2)+' 个百分点。':'')+'</p><p><b>现金流质量</b><br>'+(v[9]!=null&&v[17]>0?'每 1 元净利润对应 '+f(9)+' 元经营现金净流量。':'现金净利比 '+f(9)+'，请结合利润表核对。')+'</p><p><b>杜邦拆解</b><br>归母净利率 × 资产周转率 × 权益乘数<br>'+f(29)+' × '+f(11)+' × '+f(12)+' = '+f(13)+'</p>';
+ buttons('metrics',['营收','归母净利','经营现金流'],['营收','归母净利','经营现金流'][metric],i=>{metric=i;render()});
+ const values=rows.map(r=>r.v[metric]==null?null:r.v[metric]/1e8),max=Math.max(0,...values),min=Math.min(0,...values),scale=n=>218-165*(n-min)/(max-min||1);
+ let svg='<svg viewBox="0 0 600 260" role="img" aria-label="'+labels[metric]+'趋势" font-size="14" fill="#53677f">';
+ for(let j=0;j<5;j++){const z=min+(max-min)*j/4;svg+='<path stroke="#e3eaf2" d="M60 '+scale(z)+'h535"/><text x="51" y="'+(scale(z)+5)+'" text-anchor="end">'+Math.round(z)+'</text>';if(!max&&!min)break}
+ values.forEach((n,i)=>{const x=60+535*(i+.5)/rows.length,a=scale(n||0),b=scale(0);svg+='<rect x="'+(x-26)+'" width="52" y="'+Math.min(a,b)+'" height="'+Math.abs(a-b)+'" rx="4" fill="'+(rows[i]===current?'#008775':'#95b9dc')+'"/><g text-anchor="middle" fill="#183551"><text x="'+x+'" y="'+(n<0?a+15:a-10)+'">'+fmt(rows[i].v[metric],metric)+'</text><text x="'+x+'" y="254">'+rows[i].y+'</text></g>'});
+ $('chart').innerHTML=svg+'</svg>';
+ buttons('groups',Object.keys(groups),group,(_,name)=>{group=name;render()});
+ $('details').innerHTML='<table><tr><th>科目 / 指标</th>'+rows.map(r=>'<th>'+r.y+' 年</th>').join('')+'</tr>'+groups[group].map(i=>'<tr><td>'+labels[i]+'</td>'+rows.map(r=>'<td>'+fmt(r.v[i],i)+'</td>').join('')+'</tr>').join('')+'</table>'
+}
+
+// Keep third-party JSONP isolated from local reports and browser storage.
+function jsonp(url){
+ return new Promise((resolve,reject)=>{
+  const frame=document.createElement('iframe');frame.hidden=true;frame.sandbox='allow-scripts';
+  url.searchParams.set('callback','receive');
+  const timer=setTimeout(()=>finish(null),16000);
+  function finish(result){clearTimeout(timer);window.removeEventListener('message',listen);frame.remove();result?resolve(result):reject(Error('请求失败'))}
+  function listen(e){if(e.source===frame.contentWindow)finish(e.data)}
+  window.addEventListener('message',listen);
+  frame.srcdoc='<script>function receive(data){parent.postMessage(data,"*")}<\/script><script src="'+url.href.replaceAll('&','&amp;')+'" onerror="receive(null)"><\/script>';
+  document.body.append(frame)
+ })
+}
+async function lookup(code,name=''){
+ const id=++request;$('matches').replaceChildren();$('go').disabled=true;$('status').textContent='正在查询 '+code+' 的年度财报…';
+ try{
+  const reports=['INCOME','BALANCE','CASHFLOW'];
+  const results=await Promise.allSettled(reports.map(async kind=>{
+   const u=new URL('https://datacenter-web.eastmoney.com/api/data/v1/get');
+   u.search=new URLSearchParams({reportName:'RPT_DMSK_FN_'+kind,columns:'ALL',sortColumns:'REPORT_DATE',sortTypes:'-1',pageSize:'28',pageNumber:'1',filter:'(SECURITY_CODE="'+code+'")',source:'WEB',client:'WEB'});
+   const json=await jsonp(u);
+   return json.result.data.filter(r=>r.SECURITY_CODE===code&&String(r.REPORT_DATE).slice(5,10)==='12-31')
+  }));
+  if(id!==request)return;
+  const [income,balance,cashflow]=results.map(r=>r.value||[]);
+  const company=income[0].SECURITY_NAME_ABBR||name||code;
+  const data={name:company,security_code:code,income,balance,cashflow,fetched_at:new Date().toISOString()};
+  show(data,'东方财富');
+  if(!balance.length||!cashflow.length)$('status').textContent+=' · 部分报表未返回，缺失项显示 —';
+  try{localStorage.setItem('jal.last',JSON.stringify(data));quick()}catch{}
+ }catch{
+  if(id===request)$('status').textContent=code+' 未获取到年报，请检查代码或网络，也可以导入旧版 JSON。下方仍为原有数据。'
+ }finally{if(id===request)$('go').disabled=false}
+}
+$('search').onsubmit=async e=>{
+ e.preventDefault();const q=$('query').value.trim();if(!q)return;
+ if(/^(SH|SZ|BJ)?\d{6}$/i.test(q))return lookup(q.slice(-6));
+ const id=++request;$('matches').replaceChildren();$('status').textContent='正在搜索公司…';
+ try{
+  const u=new URL('https://searchapi.eastmoney.com/api/suggest/get');
+  u.search=new URLSearchParams({input:q,type:'14',token:'D43BF722C8E33BDC906FB84D85E326E8',count:'12'});
+  const list=(await jsonp(u)).QuotationCodeTable.Data.filter(x=>/^[036489]\d{5}$/.test(x.Code)&&/A股|京A|沪A|深A/.test(x.SecurityTypeName));
+  if(id!==request)return;if(!list.length)throw Error();
+  buttons('matches',list.map(x=>x.Name+' '+x.Code),null,i=>lookup(list[i].Code,list[i].Name));$('status').textContent='选择要分析的公司'
+ }catch{if(id===request)$('status').textContent='未找到公司或搜索服务不可用，请直接输入 6 位股票代码。'}
+};
+function quick(){
+ let last;try{last=JSON.parse(localStorage.getItem('jal.last'))}catch{}
+ const all=last?[...samples,last]:samples;
+ buttons('quick',all.map((d,i)=>(i<2?'示例 · ':'缓存 · ')+d.name),null,i=>show(all[i],i<2?'内置样本':'缓存 '+last.fetched_at.slice(0,10)))
+}
+$('importer').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{show(JSON.parse(await file.text()),'本地导入')}catch{$('status').textContent='导入失败，请选择含有 income 年报记录的旧版公司 JSON 文件。'}
+ e.target.value=''
+};
+function sheet(){return [['指标（金额单位为亿元）',...rows.map(r=>r.y)],...labels.map((name,i)=>[name,...rows.map(r=>fmt(r.v[i],i))])].map(r=>r.join(',')).join('\r\n')}
+function download(data,ext){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:ext==='csv'?'text/csv;charset=utf-8':'application/json'}));a.download=$('title').textContent+'-年报.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+$('save').onclick=()=>download(JSON.stringify(raw,null,2),'json');
+$('csv').onclick=()=>download('\ufeff'+sheet(),'csv');
+$('ai').onclick=()=>{
+ $('promptText').value='请根据下表分析 '+$('title').textContent+' '+$('code').textContent+' 截至 '+current.y+' 年的经营趋势、盈利能力、现金流质量、杜邦分解及偿债风险。只使用截至该年的数据，引用具体年份和数值，注明缺失项和口径局限，不推测未披露事实。杜邦分解使用期末资产及归母权益。\n'+sheet();
+ $('copy').textContent='复制全部';$('modal').showModal()
+};
+$('close').onclick=()=>$('modal').close();
+$('copy').onclick=async()=>{const t=$('promptText');t.select();try{await navigator.clipboard.writeText(t.value);$('copy').textContent='已复制'}catch{$('copy').textContent='已选中，请手动复制'}};
+quick();show(samples[0],'内置样本');
+</script></html>
