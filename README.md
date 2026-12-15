@@ -1,10 +1,19 @@
 # 📊 金融财报快捷分析
 
-HydroJaL 基于 Deepseek制作
+HydroJaL
 
-根据公司名称爬取 A 股上市公司的财报 / 年报数据，保存到本地，计算核心财务指标，并调用用户可选的多种 AI 大模型生成卖方分析师风格的研究报告。并附带网页客户端。
-可以下载Zip文件解压后直接使用，初次使用可能需要在网页端设置内下载必须的库
-也可以下载所有文件，双击启动网页端bat自动拉起
+## 单文件网页版
+
+下载 [index.html](https://github.com/HydroJal/-Open-source-quick-analysis-of-financial-reports-From-Eastmoney/raw/refs/heads/main/index.html)，保存到电脑后双击，用新版 Edge 或 Chrome 打开即可。无需 Python、安装依赖或启动服务。GitHub 文件预览只显示源码。
+
+- 打开时展示贵州茅台的历史样本，可切换伊利股份。两份样本摘自仓库 147b041 的公开年报数据，非实时行情。
+- 在线查询使用东方财富公开接口，支持名称搜索或直接输入 6 位代码。接口、网络或浏览器限制可能导致失败，页面会保留原数据。仅缓存最近一次在线结果。
+- 也可以离线导入旧版 data_store 下的公司 JSON，查看最近五期年报、三张表的主要科目与杜邦分析，导出指标 CSV 或保存 JSON。
+- AI 分析采用复制提示词到自选助手的方式。自动调用模型、批量筛选、Excel 导出等仍需旧版服务端。
+
+## 原 Python 版说明
+
+下文为历史版本说明，所列源码目录对应历史提交 [147b041](https://github.com/HydroJal/-Open-source-quick-analysis-of-financial-reports-From-Eastmoney/tree/147b041)，当前主分支使用上方单文件入口。请勿把 API 密钥提交到公开仓库。
 
 ## 功能
 
